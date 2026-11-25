@@ -1,0 +1,201 @@
+services:
+  mariadb:
+    image: mariadb
+
+    build:
+      context: ./requirements/mariadb
+      dockerfile: Dockerfile
+
+    restart: always
+
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+
+    secrets:
+      - db_password
+      - db_root_password
+
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    networks:
+      - inception
+
+  wordpress:
+    image: wordpress
+
+    build:
+      context: ./requirements/wordpress
+      dockerfile: Dockerfile
+
+    restart: always
+
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+
+    secrets:
+      - db_password
+
+    volumes:
+      - wordpress-data:/var/www/html
+
+    depends_on:
+      - mariadb
+
+    networks:
+      - inception
+
+  nginx:
+    image: nginx
+
+    build:
+      context: ./requirements/nginx
+      dockerfile: Dockerfile
+
+    restart: always
+
+    volumes:
+      - wordpress-data:/var/www/html:ro
+
+    ports:
+      - "443:443"
+
+    depends_on:
+      - wordpress
+
+    networks:
+      - inception
+
+
+  redis:
+    image: redis
+
+    build:
+      context: ./requirements/redis
+      dockerfile: Dockerfile
+
+    restart: always
+
+    networks:
+      - inception
+
+
+  ftp:
+    image: ftp
+
+    build:
+      context: ./requirements/ftp
+      dockerfile: Dockerfile
+
+    restart: always
+
+    secrets:
+      - ftp_password
+
+    volumes:
+      - wordpress-data:/var/www/html
+
+    ports:
+      - "21:21"
+      - "21000-21010:21000-21010"
+
+    depends_on:
+      - wordpress
+
+    networks:
+      - inception
+
+
+  static:
+    image: static
+
+    build:
+      context: ./requirements/static
+      dockerfile: Dockerfile
+
+    restart: always
+
+    ports:
+      - "8080:80"
+
+    networks:
+      - inception
+
+
+  adminer:
+    image: adminer
+
+    build:
+      context: ./requirements/adminer
+      dockerfile: Dockerfile
+
+    restart: always
+
+    ports:
+      - "8081:8080"
+
+    depends_on:
+      - mariadb
+
+    networks:
+      - inception
+
+
+
+
+  portainer:
+    image: portainer
+
+    build:
+      context: ./requirements/portainer
+      dockerfile: Dockerfile
+
+    restart: always
+
+    ports:
+      - "9000:9000"
+
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer-data:/var/lib/portainer
+
+    networks:
+      - inception
+
+
+
+volumes:
+  mariadb-data:
+    name: mariadb-data
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /home/myivanov/data/mariadb
+
+  wordpress-data:
+    name: wordpress-data
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /home/myivanov/data/wordpress
+
+  portainer-data:
+    name: portainer-data
+    driver: local
+
+networks:
+  inception:
+    name: inception
+
+secrets:
+  db_password:
+    file: ../secrets/db_password.txt
+
+  db_root_password:
+    file: ../secrets/db_root_password.txt
+
+  ftp_password:
+    file: ../secrets/ftp_password.txt
